@@ -24,6 +24,7 @@ import BottomNav from './components/BottomNav';
 import WhatsAppButton from './components/WhatsAppButton';
 import { prefetchCatalogIndex } from './lib/catalog/catalogService';
 import AnalyticsTracker from './components/AnalyticsTracker';
+import MetaPixelTracker from './components/MetaPixelTracker';
 
 // Admin pages — lazy loaded so public users never download this code
 const AdminDashboard    = lazy(() => import('./pages/AdminDashboard'));
@@ -168,6 +169,7 @@ export default function App() {
             <AppContent />
             <CatalogWarmup />
             <AnalyticsTracker />
+            <MetaPixelTracker />
             <AdminLiveVisitors />
           </Router>
         </CartProvider>

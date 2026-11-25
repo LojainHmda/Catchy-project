@@ -16,6 +16,7 @@ import {
 } from '../lib/coordinateCart';
 import { resolveCoordinate } from '../lib/coordinateResolve';
 import { primaryCoordinateImage } from '../lib/coordinateImages';
+import { metaPixel } from '../lib/analytics/metaPixel';
 
 export interface CartItem {
   id: string;
@@ -194,6 +195,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         : isCoord && itemSizes
           ? Object.values(itemSizes).join(' · ')
           : undefined;
+
+    // Report only what actually lands in the cart (stock can cap the quantity).
+    const inCart = cartRef.current.find((item) => item.lineKey === lineKey)?.quantity ?? 0;
+    const added = Math.min(available, inCart + quantity) - inCart;
+    if (added > 0) {
+      metaPixel()?.addToCart({ id: product.id, name: product.name, price: Number(product.price) || 0, quantity: added });
+    }
 
     setCart((prevCart) => {
       const existingItem = prevCart.find((item) => item.lineKey === lineKey);

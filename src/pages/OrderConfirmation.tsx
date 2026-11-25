@@ -12,12 +12,19 @@ import { orderDeliveryPlaceLabel } from '../lib/orders/orderDelivery';
 import InvoiceDownloadButton from '../components/orders/InvoiceDownloadButton';
 import { shortOrderId } from '../lib/orders';
 import { cn } from '../lib/utils';
+import { metaPixel } from '../lib/analytics/metaPixel';
 
 const OrderConfirmation = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const { user, loading: authLoading } = useAuth();
   const { t, isRTL, language } = useLanguage();
   const { order, loading, error } = useOrder(orderId);
+
+  // Only the buyer's own (or guest) order counts; metaPixel reports each order once per browser.
+  const ownsOrder = Boolean(order && (order.isGuest || (user && order.userId === user.uid)));
+  React.useEffect(() => {
+    if (order && ownsOrder) metaPixel()?.purchase(order);
+  }, [order, ownsOrder]);
 
   if (authLoading) {
     return (
