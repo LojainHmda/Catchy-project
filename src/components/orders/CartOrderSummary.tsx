@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useCart } from '../../context/CartContext';
+import { metaPixel } from '../../lib/analytics/metaPixel';
 import { type DeliveryFormValues } from '../../lib/orders';
 import type { DeliveryDetails } from '../../types/order';
 import { cn } from '../../lib/utils';
@@ -31,12 +33,14 @@ const CartOrderSummary: React.FC<CartOrderSummaryProps> = ({
   showShippingRates = false,
 }) => {
   const { t, isRTL } = useLanguage();
+  const { cart } = useCart();
   const [deliveryModalOpen, setDeliveryModalOpen] = useState(false);
   const [exchangeModalOpen, setExchangeModalOpen] = useState(false);
   const [pendingDelivery, setPendingDelivery] = useState<DeliveryDetails | null>(null);
 
   const openDeliveryModal = () => {
     if (!canCheckout || isSubmitting) return;
+    metaPixel()?.initiateCheckout(cart.map((item) => ({ id: item.id, price: item.price, quantity: item.quantity })));
     setDeliveryModalOpen(true);
   };
 

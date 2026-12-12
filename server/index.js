@@ -442,6 +442,48 @@ for (const [route, run] of Object.entries(ANALYTICS_ADMIN_ROUTES)) {
   });
 }
 
+// ── Meta product catalog feed (server/lib/metaCatalogFeed.js) ──
+// Public storefront data only; Meta Commerce Manager fetches it on a schedule. Cached for
+// 10 minutes so repeated fetches don't re-read every product.
+{
+  const { buildMetaCatalogCsv, productImageForFeed } = await import('./lib/metaCatalogFeed.js');
+  // Photos stored inside older product records (base64) need a real URL for Meta.
+  app.get('/feeds/product-image/:id/:index', async (req, res) => {
+    try {
+      const db = await getFirestore();
+      if (!db) return res.status(503).end();
+      const snap = await db.collection('products').doc(String(req.params.id)).get();
+      const img = snap.exists ? productImageForFeed(snap.data(), Number(req.params.index)) : null;
+      if (!img) return res.status(404).end();
+      if (img.redirect) return res.redirect(302, img.redirect);
+      res.set('Cache-Control', 'public, max-age=86400').type(img.contentType).send(img.body);
+    } catch (err) {
+      console.error('[meta-catalog] image failed:', err?.message || err);
+      res.status(500).end();
+    }
+  });
+  const { baseUrlOf } = await import('./lib/mcp/routes.js');
+  const FEED_CACHE_MS = 10 * 60 * 1000;
+  const feedCache = new Map(); // baseUrl → { at, csv }
+  app.get('/feeds/meta-catalog.csv', async (req, res) => {
+    const baseUrl = baseUrlOf(req, process.env.CATCHY_PUBLIC_URL);
+    try {
+      let hit = feedCache.get(baseUrl);
+      if (!hit || Date.now() - hit.at > FEED_CACHE_MS) {
+        const db = await getFirestore();
+        if (!db) return res.status(503).type('text/plain').send('Catalog temporarily unavailable.');
+        const { csv } = await buildMetaCatalogCsv(db, baseUrl);
+        hit = { at: Date.now(), csv };
+        feedCache.set(baseUrl, hit);
+      }
+      res.set('Cache-Control', 'public, max-age=600').type('text/csv; charset=utf-8').send(hit.csv);
+    } catch (err) {
+      console.error('[meta-catalog] feed failed:', err?.message || err);
+      res.status(500).type('text/plain').send('Catalog feed failed.');
+    }
+  });
+}
+
 // ── Static SPA + client-side routing fallback ──
 app.use(express.static(DIST_DIR));
 app.get('*', (_req, res) => res.sendFile(path.join(DIST_DIR, 'index.html')));

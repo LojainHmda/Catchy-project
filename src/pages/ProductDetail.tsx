@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { coerceProductImages, isRemoteImageUrl, PRODUCT_IMAGE_PLACEHOLDER } from '../lib/productImages';
 import { cloudinaryTransform } from '../lib/cloudinaryTransform';
+import { metaPixel } from '../lib/analytics/metaPixel';
 import ImageLightbox from '../components/ImageLightbox';
 import {
   availableSizes,
@@ -79,6 +80,10 @@ const ProductDetail = () => {
     };
     fetchProduct();
   }, [id]);
+
+  useEffect(() => {
+    if (product?.id) metaPixel()?.viewContent({ id: product.id, name: product.name, price: Number(product.price) });
+  }, [product?.id]);
 
   const colorVariants = useMemo(
     () => (product ? parseColorVariants(product.colorVariants) : []),
